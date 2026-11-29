@@ -425,8 +425,10 @@ def main():
     pool = parse_pool(a.pool)
     lanes = sum(n for _, n in pool)
     group = [g for g, (_, n) in enumerate(pool) for _ in range(n)]
-    names = [name.split("/")[0].split(":")[-1] if name != "self" else "self" for name, _ in pool]
     opp_char = [name.partition("/")[2] or "YOSHI" if name != "self" else "YOSHI" for name, _ in pool]
+    names = [name.split("/")[0].split(":")[-1] if name != "self" else "self" for name, _ in pool]
+    # a model in the pool with several characters gets one log entry per character
+    names = [n if names.count(n) == 1 else f"{n}-{c.lower()}" for n, c in zip(names, opp_char)]
     me_port = [1 + lane % 2 for lane in range(lanes)]
     seats, opp = [], collections.defaultdict(list)
     for lane in range(lanes):
