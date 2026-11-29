@@ -58,8 +58,8 @@ class MIMIC(BotAgent):
 
 class Faynt(BotAgent):
     """frisson-labs Faynt, one checkpoint for 26 characters. arg: variant (default: 10M-Arena) or a checkpoint
-    folder, optionally followed by bot config, e.g. `/abs/ckpt/step-N,own=1,name=18,items=4` for our own models
-    (bot_faynt.py).
+    folder, optionally followed by bot config, e.g. `/abs/ckpt/step-N,own=1,name=18,items=4` for our own models, and
+    `delay=N` to apply each pad N frames late (bot_faynt.py).
 
     steer: temperature.
     """

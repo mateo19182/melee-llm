@@ -10,6 +10,9 @@ it (farm.faynt's own=1, E32).
 
 Our own models (train/own) are played with `own: true`, `name: N` (the name code of the delay they are told) and
 `items: 4` (their data keeps the four oldest items of a frame).
+
+config `delay: N` applies each pad N frames after it was chosen (farm.faynt's delay=N): how a model trained with a
+delay is played here, where pads otherwise land on the next frame.
 """
 from __future__ import annotations
 
@@ -38,7 +41,8 @@ def controller_of(c):
                       buttons=Buttons(*(np.bool_(v > 0.5) for v in c[5:])))
 
 
-NEUTRAL = controller_of([0.5, 0.5, 0.5, 0.5, 0.0] + [0.0] * len(BUTTONS))
+NEUTRAL_PAD = [0.5, 0.5, 0.5, 0.5, 0.0] + [0.0] * len(BUTTONS)
+NEUTRAL = controller_of(NEUTRAL_PAD)
 
 
 def oldest_items(game, gs, k):
@@ -71,6 +75,7 @@ class Bot:
         self.own, self.last = bool(cfg.get("own")), None
         # our own models (train/own): the name code they are told (their delay) and the item limit of their data
         self.code, self.items = cfg.get("name"), cfg.get("items")
+        self.delay, self.queued = int(cfg.get("delay") or 0), []
 
     @staticmethod
     def available() -> list[str]:
@@ -133,6 +138,11 @@ class Bot:
         self.cache = out.cache
         c = out.controller.as_packed_tensor().reshape(-1).tolist()  # main x/y, c x/y, shoulder, A B X Y Z L R D_UP
         self.last = controller_of(c)
+        if self.delay:
+            if reset:
+                self.queued = [NEUTRAL_PAD] * self.delay
+            self.queued.append(c)
+            c = self.queued.pop(0)
         B = melee.enums.Button
         controller.tilt_analog(B.BUTTON_MAIN, c[0], c[1])
         controller.tilt_analog(B.BUTTON_C, c[2], c[3])
