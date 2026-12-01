@@ -66,3 +66,30 @@ def test_character_filter(monkeypatch):
     assert list(w.shard("x", True)) == []  # an opted-out folder's own player is never imitated
     w.character = None
     assert len(list(w.shard("x", False))) == 4
+
+
+def test_held_out_window_at_each_delay():
+    f = _frames(data.WINDOW + data.MARGIN + 1)
+    held = dict(frames=np.stack([f, f]), labels=np.array([[14, 1, 25, -100, 3, 1], [1, 14, 25, -100, 4, 0]], np.int32))
+    delays = (0, 1, 2, 3, 4)
+    for d in delays:
+        b = data.at_delay(held, slice(0, 2), delays, d)
+        assert b["meta"][:, 4].tolist() == [data.code(delays, d, 3, True), data.code(delays, d, 4, False)]
+        assert b["meta"][:, 5].tolist() == [d, d] and max(b["meta"][:, 4]) < data.CODES
+        game, pad, target, name, valid = data.tensors(b, device="cpu")
+        assert torch.equal(game["p0"]["x"][0], torch.arange(data.WINDOW).float())
+        bits = lambda t: sum(t["buttons"][n][0].long() << i for i, n in enumerate(("A", "B", "X", "Y", "Z", "L", "R", "D_UP")))
+        assert torch.equal(bits(pad), torch.from_numpy(f["pad"]["buttons"][d:d + data.WINDOW].astype(np.int64)))
+        assert torch.equal(bits(target), torch.from_numpy(f["pad"]["buttons"][d + 1:d + 1 + data.WINDOW].astype(np.int64)))
+
+
+def test_optimizer_split_is_faynts():
+    """Faynt's released checkpoint.pt: Muon holds 35 matrices with 6,389,760 weights; AdamW decays all the rest."""
+    from own.train import build, optimizers
+
+    model = build()
+    muon, adamw = optimizers(model)
+    held = [p for g in muon.param_groups for p in g["params"]]
+    assert len(held) == 35 and sum(p.numel() for p in held) == 6389760
+    rest = [p for g in adamw.param_groups for p in g["params"]]
+    assert len(held) + len(rest) == len(list(model.parameters())) and adamw.param_groups[0]["weight_decay"] > 0

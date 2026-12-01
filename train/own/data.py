@@ -5,14 +5,19 @@ t + D) and must produce the pad for t + D + 1: slippi-ai's alignment, and what `
 `delay=D,own=1`. D = 0 is Faynt's own setup.
 
 The model is told three things about the player it imitates through one name code (`code`): the delay, the rank and
-whether they won the game. In play we pick the code: `python -m own.data 0,12` prints the table.
+whether they won the game. In play we pick the code: `python -m own.data 0,1,2,3,4` prints the table.
+
+Validation is `held_out`: one window from each side of every sixth game of the validation split, kept with the frames
+after it so that the same window is scored at every delay.
 """
 import json
 import random
+from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
 import torch
+from farm.common import LIVE
 
 from . import hal
 from .mds import read_shard
@@ -23,7 +28,8 @@ WINDOW = 256
 # slippi-ai's opt-out list (slippi_ai/nametags.py): never imitated, still seen as opponents.
 OPTED_OUT = {"mang0", "m2k"}
 RANKS = ("unknown", "platinum", "diamond", "master", "pro")
-CODES = 32  # the model's name vocabulary: room for 3 delays
+CODES = 64  # the model's name vocabulary: room for 6 delays
+MARGIN = 32  # frames kept after a validation window: it can be read at any delay below this
 
 
 def code(delays, delay, rank, won):
@@ -61,13 +67,13 @@ def windows(frames, labels, delays, rng):
 
 
 class Windows(torch.utils.data.IterableDataset):
-    """Shuffled batches, endlessly (train) or one fixed pass over `limit` games (validation)."""
+    """Shuffled batches, endlessly."""
 
-    def __init__(self, split, delays, batch, seed=0, buffer=8192, limit=None, character=None, mix=4, boost=1):
+    def __init__(self, split, delays, batch, seed=0, buffer=8192, character=None, mix=4, boost=1):
         """`character` (a libmelee id) keeps only that character's sides; `boost` repeats, at other phases, the
         training windows of games won by a Master or a pro."""
         self.files, self.delays, self.batch, self.seed = shards(split), tuple(delays), batch, seed
-        self.buffer, self.limit, self.character, self.mix, self.boost = buffer, limit, character, mix, boost
+        self.buffer, self.character, self.mix, self.boost = buffer, character, mix, boost
 
     def shard(self, path, opted_out):
         for row in read_shard(path, hal.COLUMNS):
@@ -101,18 +107,6 @@ class Windows(torch.utils.data.IterableDataset):
         info = torch.utils.data.get_worker_info()
         worker, workers = (info.id, info.num_workers) if info else (0, 1)
         rng = random.Random(self.seed * 1000 + worker)
-        if self.limit:  # validation: the same windows every time
-            files = sorted(self.files)
-            random.Random(self.seed).shuffle(files)
-            pool, games = [], 0
-            for frames, labels in self.games(files[worker::workers]):
-                pool += list(windows(frames, labels, self.delays, rng))
-                games += 1
-                if games >= self.limit // workers:
-                    break
-            for i in range(0, len(pool) - self.batch + 1, self.batch):
-                yield collate(pool[i:i + self.batch])
-            return
         pool = []
         while True:
             files = list(self.files)
@@ -127,9 +121,62 @@ class Windows(torch.utils.data.IterableDataset):
                         yield collate(take[i:i + self.batch])
 
 
+def _pack(**arrays):
+    """Record arrays of one batch -> tensors: the records as bytes (`tensors` reads them back), `meta` as it is."""
+    return {k: torch.from_numpy(np.ascontiguousarray(v).view(np.uint8).reshape(len(v), -1) if k != "meta" else v)
+            for k, v in arrays.items()}
+
+
 def collate(items):
-    return {k: torch.from_numpy(np.stack([w[k] for w in items]).view(np.uint8).reshape(len(items), -1)
-                                if k != "meta" else np.stack([w[k] for w in items])) for k in items[0]}
+    return _pack(**{k: np.stack([w[k] for w in items]) for k in items[0]})
+
+
+def _held_shard(job):
+    path, opted_out, first, every, character = job
+    frames, labels = [], []
+    for i, row in enumerate(read_shard(path, hal.COLUMNS)):
+        if (first + i) % every:
+            continue
+        for side, (f, lab) in enumerate(hal.game(row)):
+            if (opted_out and lab["rank"] == 4) or (character is not None and lab["character"] != character):
+                continue
+            if len(f) < WINDOW + MARGIN + 2:
+                continue
+            s = random.Random(f"{row['replay_id']}/{side}").randrange(len(f) - WINDOW - MARGIN - 1)
+            frames.append(f[s:s + WINDOW + MARGIN + 1])
+            labels.append([lab[k] for k in ("character", "opponent", "stage")]
+                          + [hal.FIRST_FRAME + s, lab["rank"], lab["won"]])
+    return frames, labels
+
+
+def held_out(every=6, character=None):
+    """The validation set: dict(frames [N, WINDOW + MARGIN + 1], labels [N, 6]: character, opponent, stage, first
+    frame number, rank, won). `character` keeps that character's sides. Built once and kept on disk."""
+    path = LIVE / "data/train" / f"own-val-{every}-{character if character is not None else 'all'}.npz"
+    if not path.exists():
+        jobs, first = [], 0
+        for src in sources():
+            index = json.load(open(src / "val" / "index.json"))
+            for s in index["shards"]:
+                p = src / "val" / s["zip_data"]["basename"]
+                p = p if p.exists() else ARCHIVE / p.relative_to(ROOT)
+                jobs.append((str(p), src.name in OPTED_OUT, first, every, character))
+                first += s["samples"]
+        with Pool(8) as pool:
+            parts = pool.map(_held_shard, jobs)
+        np.savez(path, frames=np.stack([f for fs, _ in parts for f in fs]),
+                 labels=np.array([row for _, rows in parts for row in rows], np.int32))
+    held = np.load(path)
+    return dict(frames=held["frames"], labels=held["labels"])
+
+
+def at_delay(held, rows, delays, delay):
+    """Rows of the validation set as one batch read at `delay`."""
+    f, labels = held["frames"][rows], held["labels"][rows]
+    codes = [code(delays, delay, rank, won) for rank, won in labels[:, 4:6]]
+    meta = np.column_stack([labels[:, :4], codes, np.full(len(f), delays.index(delay))]).astype(np.int32)
+    return _pack(frames=f[:, :WINDOW], pad=f["pad"][:, delay:delay + WINDOW],
+                 target=f["pad"][:, delay + 1:delay + 1 + WINDOW], meta=meta)
 
 
 def loader(split, delays, batch, workers, **kw):
