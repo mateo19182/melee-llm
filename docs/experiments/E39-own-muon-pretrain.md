@@ -6,7 +6,7 @@ status: running
 result: running
 verdict: pending
 runs: own-pre2-10m
-prs:
+prs: 137, 138
 follows: E35, E38
 ---
 
@@ -73,5 +73,17 @@ Weight folders every 5,000 steps (328 million frames). The rollback guard of E35
 Passing makes this the base of the Yoshi fine-tune and of RL at Faynt's learning rate, which is the real test of the fragility fix and a later experiment.
 
 ## Result
+
+**The checkpoint at 1 billion frames passed (12-01, 15:00).** `own-pre2-10m` at step 15,000, no rollbacks, 80,000 to 122,000 frames a second:
+
+| Step | Frames | Validation at delay 0 | Delay 2 | Delay 4 | Head input norm | KL from the nudge |
+|---|---|---|---|---|---|---|
+| 1,000 | 66M | 0.9120 | 0.9125 | 0.9162 | 23.4 | 0.0000056 |
+| 4,000 | 262M | 0.8506 | | 0.8523 | 9.5 | 0.0000014 |
+| 8,000 | 524M | 0.8338 | 0.8332 | 0.8345 | 5.7 | 0.0000010 |
+| 15,000 | 983M | 0.8251 | 0.8248 | 0.8260 | 3.6 | 0.00000063 |
+| Bar | | 0.8442 | | | 10 | 0.00001 |
+
+The loss is 0.019 below the old recipe at the same frames, the head's input norm falls where E35's rose, and the KL is at the level of Faynt's Base. Four frames of delay cost 0.001 of loss.
 
 ## Verdict
