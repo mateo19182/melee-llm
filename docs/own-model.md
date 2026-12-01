@@ -2,6 +2,8 @@
 
 A plan for training a Melee model from scratch with our own code: an all-character base, a Yoshi specialisation, then RL, at no delay and at 12 frames. Written on 2026-11-24. Nothing here is built yet. **[measured]** marks numbers counted on this machine, **[estimate]** marks numbers inferred and not yet benchmarked. Background: [delay.md](delay.md), [research.md](research.md).
 
+**Revised on 2026-12-01:** the 12-frame track stopped ([E38](experiments/E38-own-rl-12-tiers.md)). The target is the best Yoshi at delays 0 to 4 (a host next to stomped.dev plays 1 or 2 frames behind), and the base is retrained with Faynt's optimizer settings ([E39](experiments/E39-own-muon-pretrain.md)). Sections below keep the original plan.
+
 ## 1. What we want
 
 | Decision | Choice |
