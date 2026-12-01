@@ -2,11 +2,11 @@
 id: E38
 title: Our own model: RL at 12 frames against Phillip's tiers
 date: 2026-11-29
-status: running
-result: running
-verdict: pending
+status: done
+result: 500 more RL steps at 12 frames against Phillip's tiers changed nothing against the anti-Yoshi agents (1 of 144 at the start, 1 of 144 at the end) or Master (7 then 8 of 48); Diamond Fox went from 25 to 29 of 48. Dolphin league 552 Elo over 143 games, E37's model 545
+verdict: the pool was not the limit. The 12-frame track stops here; the model itself is too fragile for RL at a useful step size, which E39 retrains away
 runs: own-rl-12c, own-rl-12d
-prs: 135
+prs: 135, 136, 138
 follows: E37
 ---
 
@@ -51,4 +51,29 @@ E37 gained about 0.1 stocks a game per 100 steps against Phillip's anti-Yoshi ag
 
 ## Result
 
+**The run.** `own-rl-12d` resumed E37's run with the new pool and ran steps 1,000 to 1,500 at E37's learning rate of 1e-5 (a resumed run keeps its optimizer state). It was killed for memory once and restarted from its last save.
+
+**`farm.rl_eval`, 48 games each at 12 frames (wins, stocks a game):**
+
+| Step | Anti-Yoshi Fox | Phillip's Yoshi | Anti-Yoshi Marth | Faynt Arena Yoshi | Diamond Fox | Master Fox |
+|---|---|---|---|---|---|---|
+| 1,000 (start) | 1, −2.50 | 2, −1.96 | 0, −2.88 | 19, −0.58 | 25, +0.12 | 7, −1.38 |
+| 1,100 | 0, −2.44 | 1, −2.25 | 0, −2.81 | 18, −0.40 | 28, +0.44 | 11, −1.12 |
+| 1,200 | 0, −2.67 | 3, −2.19 | 0, −2.81 | 17, −0.50 | 25, +0.15 | 11, −1.19 |
+| 1,300 | 0, −2.79 | 2, −2.02 | 0, −2.85 | 17, −0.38 | 28, +0.52 | 8, −1.40 |
+| 1,400 | 0, −2.52 | 1, −2.02 | 0, −2.60 | 16, −0.42 | 33, +0.75 | 14, −0.75 |
+| 1,500 | 0, −2.67 | 1, −2.04 | 0, −2.88 | 11, −0.90 | 29, +0.67 | 8, −1.08 |
+
+Nothing moves against the anti-Yoshi agents, Master goes up and comes back, and only Diamond improves. In the training log the win rate against Master stayed at 0.26 to 0.27.
+
+**End of run, farm at 12 frames** (`train/own/eval-rl.sh own-rl-12d 01500`, log `/mnt/data/melee/runs/own-rl-12d-final.log`; E37's model in brackets): 62 of 64 against the fine-tune (61), 63 of 64 against E33's Yoshi (63); Phillip Silver 31 of 32 (32), Gold 29 (29), Platinum 23 (20), Diamond Fox 23, Diamond Marth 24 (19), Master Fox 8; Faynt Arena Fox 0 (0).
+
+**Dolphin league at 12 frames, 24 games each** (E37's model in brackets): CPU 9 23 (24), HAL's aMSa Yoshi 18 (19), Phillip Diamond Fox 15 (17), Platinum Fox 19 of 23 (15 of 24), Phillip's Yoshi 0 (1), anti-Yoshi Fox 1 (0). Two games failed to start on a busy port and were not played. Rating 552 Elo over 143 games; E37's model has 545.
+
+**Why it stalls** (measured on 12-01 with what is now `python -m own.check`): the policy of our base moves far more per unit of weight change than Faynt's, so RL only holds at a tenth of Faynt's learning rate. The KL from moving every weight by 0.0001 is 0.0004 for E35's base against 0.0000006 to 0.0000025 for Faynt's models, and the norm of the controller head's input is 119 against 1.4 to 1.8. It grew through the whole of E35's pretrain (18 at step 200,000, 50 at 400,000) with nothing to hold it: that run decayed matrices only. Rescaling the finished weights recovered a factor of 8 at most.
+
 ## Verdict
+
+The bar was twice E37's slope against the anti-Yoshi agents or a win rate past 0.3 against Master, and neither moved, so opponents at the model's level were not what was missing. With E37 this makes 1,500 RL steps for a model that beats Phillip's Diamond and loses every game to the agents trained against Yoshi.
+
+The 12-frame track stops here (decided with Mateo on 12-01). The next model targets delays 0 to 4 and is retrained with Faynt's optimizer settings, which decay every parameter ([E39](E39-own-muon-pretrain.md)); RL is tried again on that base at Faynt's learning rate.
