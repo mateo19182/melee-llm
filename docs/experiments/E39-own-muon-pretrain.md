@@ -61,7 +61,7 @@ Weight folders every 5,000 steps (328 million frames). The rollback guard of E35
 - Head input norm at or below 10 and KL from the nudge at or below 0.00001, neither rising in a line.
 - Validation loss at no delay at or below 0.8442, what `own-pre-10m` step 120,000 scores on the new set (the same frames seen, AdamW at 3e-4; 0.8835 at step 20,000 and 0.8556 at step 60,000).
 
-**At the end, 64 farm games per match at no delay unless said** (Master-winner code for our models):
+**At the end, 64 farm games per match at no delay unless said** (Master-winner code for our models; `train/own/eval-pre2.sh`):
 
 - Validation loss at no delay below 0.7916.
 - Health as above.
