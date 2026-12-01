@@ -66,7 +66,7 @@ def forward(model, batch, policy=None):
     if cfg["use_fod_platforms"]:  # Faynt's released models; the dataset has no platform heights
         zero = torch.zeros_like(game["p0"]["x"])
         game["fod_platforms"] = dict(left=zero, right=zero)
-    out = (policy or model.policy)(game_state_t=game, controller_t=pad, controller_t_plus_1=target,
+    out = (model.policy if policy is None else policy)(game_state_t=game, controller_t=pad, controller_t_plus_1=target,
                                    player_name=name if cfg["condition_on_player_name"] else None)[0]
     return out, target, valid
 

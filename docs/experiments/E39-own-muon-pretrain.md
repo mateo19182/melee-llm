@@ -52,9 +52,11 @@ Decaying every parameter is the part aimed at the fragility: in Faynt's Base the
 
 Weight folders every 5,000 steps (328 million frames). The rollback guard of E35 stays.
 
+**Speed.** With `--compile` (`torch.compile` of the policy for training steps) the first 400 steps reached 95,000 frames a second while farm matches shared the GPU, against 29,000 without it; the loss at step 100 was the same to four decimals. At that speed the run takes about 19 hours.
+
 ## Judged by
 
-**At 1 billion frames (step 15,000, about 5 hours in): go on or stop.** This replaces a separate gate run. Stop and diagnose if either fails:
+**At 1 billion frames (step 15,000, about 3 hours in): go on or stop.** This replaces a separate gate run. Stop and diagnose if either fails:
 
 - Head input norm at or below 10 and KL from the nudge at or below 0.00001, neither rising in a line.
 - Validation loss at no delay at or below 0.8442, what `own-pre-10m` step 120,000 scores on the new set (the same frames seen, AdamW at 3e-4; 0.8835 at step 20,000 and 0.8556 at step 60,000).
