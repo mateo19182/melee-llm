@@ -2,11 +2,11 @@
 id: E39
 title: Our own model: retrain with Faynt's optimizer recipe, delays 0 to 4
 date: 2026-12-01
-status: running
-result: running
-verdict: pending
+status: done
+result: positive
+verdict: adopted
 runs: own-pre2-10m
-prs: 137, 138
+prs: 137, 138, 139
 follows: E35, E38
 ---
 
@@ -86,4 +86,49 @@ Passing makes this the base of the Yoshi fine-tune and of RL at Faynt's learning
 
 The loss is 0.019 below the old recipe at the same frames, the head's input norm falls where E35's rose, and the KL is at the level of Faynt's Base. Four frames of delay cost 0.001 of loss.
 
+**The run ended on 12-02 at 05:50: 99,182 steps, 6.5 billion frames, no rollbacks, about 18 hours at 115,000 to 122,000 frames a second.**
+
+| Step | Frames | Rate, of peak | Validation at delay 0 | Delay 4 | Head input norm | KL from the nudge |
+|---|---|---|---|---|---|---|
+| 30,000 | 1.97B | 81% | 0.8218 | 0.8225 | 1.93 | 0.00000048 |
+| 40,000 | 2.62B | 68% | 0.8167 | 0.8176 | 1.73 | 0.00000053 |
+| 50,000 | 3.28B | 54% | 0.8104 | 0.8109 | 1.69 | 0.00000063 |
+| 60,000 | 3.93B | 40% | 0.8045 | 0.8048 | 1.75 | 0.00000075 |
+| 70,000 | 4.59B | 28% | 0.8009 | 0.8012 | 1.81 | 0.00000093 |
+| 80,000 | 5.24B | 18% | 0.7914 | 0.7918 | 1.90 | 0.0000012 |
+| 90,000 | 5.90B | 12% | 0.7909 | 0.7909 | 1.96 | 0.0000015 |
+| 99,000 | 6.49B | 10% | 0.7858 | 0.7862 | 2.03 | 0.0000018 |
+| E35 final | 6.5B | | 0.7916 | not trained | 118.6 | 0.00044 |
+
+Between 1 and 3 billion frames the loss was behind E35's at the same frames (0.814 at 2.5B against E35's 0.8095 at 1.6B and 0.8000 at 3.3B): at a high rate this recipe learns slowly, and the gain came as the rate decayed. The KL from the nudge rose slowly over the run and ends inside the range of Faynt's models (0.0000006 to 0.0000025).
+
+**Farm, 64 games a match, step 99,182, Master-winner code:**
+
+| Match | Won | Stocks a game | E35's base in the same match |
+|---|---|---|---|
+| Fox against E35's base | 35 | +0.19 | |
+| Yoshi against E35's base | 48.5 | +1.03 | |
+| Fox against Faynt 10M Base | 51 | +1.48 | 50 |
+| Yoshi against Faynt 10M Base | 62 | +2.42 | 58 |
+| Fox with the pro-winner code against Faynt 10M Base | 54 | +1.62 | |
+| Yoshi at delay 1 against itself at no delay | 33 | +0.09 | |
+| Yoshi at delay 2 against itself at no delay | 36 | +0.19 | |
+| Yoshi at delay 4 against itself at no delay | 22 | -0.52 | |
+
+The main stick changes on 16% to 19% of frames, as E35's.
+
+**Dolphin league, Fox at no delay, 24 games each:** 23 against CPU 9 (E35: 24) and 23 against Faynt's 10M Base (E35: 19). League Elo 617 after 48 games, against 252 for E35's base with the same Master-winner code (168 games); E35's pro-winner code had 540 after 24 games against the same two opponents.
+
+The Dolphin matches ran by hand as the unit `own-pre2-10m-dolphin`: inside `own-pre2-10m-final` they printed nothing because `uv` was not on the unit's PATH.
+
+
 ## Verdict
+
+Adopted: `own-pre2-10m` step 99,182 is the base model.
+
+- **Every bar passed.** Lower loss than E35 at no delay, level as Fox and clearly better as Yoshi against E35's base, better against Faynt's Base in the farm and in Dolphin.
+- **The fragility is fixed at the source.** Decaying every parameter keeps the head's input norm near 2 where E35's reached 119, and a weight nudge moves the policy about 250 times less. Whether RL now holds at Faynt's learning rate is the next experiment's question, not shown here.
+- **One or two frames of delay cost nothing we can measure in 64 games; four frames cost about half a stock a game.** A host in US-east plays stomped at 1 or 2.
+- **Muon at a high rate is slow early.** For a shorter run, do not judge it by the loss before the rate decays.
+
+Next: the Yoshi fine-tune from this base, then RL at delay 0 to 2 with Faynt's learning rate.
