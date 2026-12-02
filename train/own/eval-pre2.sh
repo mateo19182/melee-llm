@@ -6,6 +6,7 @@
 # 45 + delay. E35's base uses 14 (Master winner at no delay).
 R=$(cd "$(dirname "$0")/../.." && pwd); K=$R/data/train/runs; O="items=4,own=1"
 cd "$R/train" || exit 1
+export PATH="$HOME/.local/bin:$PATH"  # uv, missing from a systemd unit's PATH
 if [ "$3" = dolphin ]; then
   for o in cpu9-fox "faynt:10M-Base/FOX"; do
     DISPLAY=:99 uv run python -m meleebot.league play "faynt:$1,own=1,name=35,items=4/FOX" --opponents "$o" \
