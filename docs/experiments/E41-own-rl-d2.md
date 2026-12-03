@@ -1,0 +1,44 @@
+---
+id: E41
+title: Our own model: RL at 2 frames of delay with Faynt's learning rate
+date: 2026-12-03
+status: running
+result: running
+verdict: pending
+runs: own-rl-d2
+prs: 143
+follows: E40, E38
+---
+
+## Question
+
+Two questions, the first decides whether the second gets asked:
+
+1. **Is the fragility fixed where it mattered?** On E36's Yoshi, RL at Faynt's learning rate (1e-4) moved the policy by a KL of 0.02 to 0.04 per update and the guard undid every step ([E37](E37-own-rl-12.md)); it only held at 1e-5, a tenth of the progress per step. [E40](E40-own-yoshi2.md)'s Yoshi reacts to a weight nudge like Faynt's own models. Does RL on it hold at 1e-4?
+2. **Does RL at 2 frames of delay make a Yoshi that beats the strong opponents?** At no delay, RL from Faynt's Arena model (`yoshi-rl-1`) is the best player of the league (1,472 Elo) and collapses under any delay. A host in AWS N. Virginia plays stomped.dev 1 or 2 frames behind, so 2 frames is the delay to train at.
+
+## Setup
+
+`farm.rl own-rl-d2 --init` and `--ref` `own-yoshi2-ft/ckpt/step-0015258`, `--name 37 --items 4 --delay 2`, 1,000 steps:
+
+- **Delay:** 2 frames from the first step; the model reads its own last pad and is told the Master-winner code of delay 2 (37). In E40 this model at 2 frames won 30 of 64 against itself at no delay.
+- **Learning rate:** 1e-4, the trainer's default and the paper's (Adam on the whole network). Everything else at the defaults of E32, Faynt's 10M "leash" settings: 2,048 frames a lane per step, two PPO epochs, log-ratio clip 0.01, KL to the reference 0.003 each way, behaviour KL 0.3, guard 0.005, 20 value-only steps and 3 measuring steps first.
+- **Pool:** E38's 64 lanes: 24 of self-play; 16 against Phillip's anti-Yoshi agents and Phillip's Yoshi (Fox 4, Marth 4, Falco 2, Sheik 2, Peach 2, Yoshi 2); 24 against Phillip's all-character tiers (Platinum as Fox 2 and Falco 2; Diamond as Fox 4, Marth 2, Sheik 2 and Captain Falcon 2; Master as Fox 4, Marth 2, Falco 2 and Peach 2). Phillip plays at 18 frames.
+
+Checked before launch (`--check`, 19 measuring steps with the default pool): the learner reproduces the actor's action probabilities to 1e-6. In those steps the start model won none of its games against Phillip's anti-Yoshi agents at 2 frames and about half its self-play.
+
+## Judged by
+
+**At step 100 (about 4 hours): go on or stop.**
+
+- No policy step undone by the guard, and each update moves the policy by a KL in Faynt's range (about 0.00001 to 0.0001; E37 at this rate: 0.02 to 0.04). If the first steps are undone, the run restarts at 3e-5 and the fix is only partial.
+
+**`farm.rl_eval` every 100 steps at 2 frames, 48 games each:** Phillip's anti-Yoshi Fox, Phillip's Yoshi, Phillip's Master as Fox, Faynt 10M Arena as Yoshi, and `yoshi-rl-1` step 1000 as Yoshi (the last two play with no delay).
+
+- A clear rise against these within 300 steps means the run goes on to 1,000. No rise by step 300 means stop and look at the pool and the penalty before more steps.
+
+**At the end:** against the start model at 2 frames (64 games); the same model read at delays 0 and 1 (RL at one delay may cost the others); **Dolphin league** at 2 frames against the roster's Yoshi rivals and anti-Yoshi agents.
+
+## Result
+
+## Verdict
