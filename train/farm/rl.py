@@ -48,6 +48,7 @@ POOL = ("self:32,phillip:fox_d18_vs_yoshi_v3/FOX:8,phillip:marth_d18_vs_yoshi_v3
         "phillip:yoshi_d18_ditto/YOSHI:4")
 HIST = 128  # frames before each rollout the value network reads
 ROLL = 128  # frames per rollout
+ALL = slice(None)
 
 
 def parse_delay(text):
@@ -222,17 +223,17 @@ class Learner:
         self.opt_v = torch.optim.Adam(value.parameters(), lr=args.lr)
         self.gamma = 2 ** (-1 / (60 * args.half_life))
 
-    def game(self, buf, a, b):
+    def game(self, buf, a, b, seats=ALL):
         from .faynt import _leaves
 
         torch = self.torch
-        g = self.model.example_inputs(buf.S, b - a, device="cuda")["game_state_t"]
+        g = self.model.example_inputs(len(range(buf.S)[seats]), b - a, device="cuda")["game_state_t"]
         for path, t in _leaves(g):
-            t.copy_(torch.from_numpy(np.ascontiguousarray(np.swapaxes(buf.cols[path][a:b], 0, 1))).to(t.dtype))
+            t.copy_(torch.from_numpy(np.ascontiguousarray(np.swapaxes(buf.cols[path][a:b, seats], 0, 1))).to(t.dtype))
         return g
 
-    def gpu(self, x, a, b):
-        return self.torch.from_numpy(np.ascontiguousarray(np.swapaxes(x[a:b], 0, 1))).cuda()
+    def gpu(self, x, a, b, seats=ALL):
+        return self.torch.from_numpy(np.ascontiguousarray(np.swapaxes(x[a:b, seats], 0, 1))).cuda()
 
     def values(self, buf, end, grad=False):
         """V for the ROLL frames ending at buffer index `end` (exclusive), reading HIST frames before them."""
@@ -242,16 +243,17 @@ class Learner:
             v = self.value(g, g.p0.controller, self.gpu(buf.reset, a, end), self.gpu(buf.valid, a, end))
         return v[:, HIST:]
 
-    def logits(self, net, buf, snap, r, grad=False):
+    def logits(self, net, buf, snap, r, grad=False, seats=ALL):
+        """Log-probabilities and labels of rollout r, for all seats or the `seats` slice of them."""
         from farm import learner as L
 
         ControllerLabels = L.native(net.policy).ControllerLabels
         a, b = HIST + r * ROLL, HIST + (r + 1) * ROLL
-        g = self.game(buf, a, b)
-        lab = self.gpu(buf.labels, a, b)
+        g = self.game(buf, a, b, seats)
+        lab = self.gpu(buf.labels, a, b, seats)
         with self.torch.set_grad_enabled(grad):
             out = L.score(net.policy, g, g.p0.controller, ControllerLabels(lab[..., 0], lab[..., 1]),
-                          self.gpu(buf.reset, a, b), snap, name=self.a.name)
+                          self.gpu(buf.reset, a, b, seats), snap.pick(seats), name=self.a.name)
         return L.log_probs(out), lab
 
     def update(self, buf, snaps, it, delay=0):
@@ -303,16 +305,23 @@ class Learner:
             return dict(m)
         m["phase"] = "ppo"
         start = ({k: v.clone() for k, v in self.model.state_dict().items()}, _copy_opt(self.opt_pi))
+        size = -(-buf.S // a.seat_groups)
+        groups = [slice(i, i + size) for i in range(0, buf.S, size)]
         for epoch in range(a.epochs):
             self.opt_pi.zero_grad()
             for r in range(n):
-                new, lab = self.logits(self.model, buf, snaps[r].to("cuda"), r, grad=True)
-                loss, parts = L.policy_loss(new, old[r], ref[r], lab[..., 0], lab[..., 1], A[r], eps=a.eps,
-                                            w_pg=a.w_pg, beta=a.beta, lam_fwd=a.lam_fwd, lam_rev=a.lam_rev)
-                (loss / n).backward()
-                if epoch == a.epochs - 1:
-                    for k, v in parts.items():
-                        m[k] += float(v.detach()) / n
+                snap = snaps[r].to("cuda")
+                for s in groups:  # the same gradient as all seats at once, in less GPU memory
+                    new, lab = self.logits(self.model, buf, snap, r, grad=True, seats=s)
+                    cut = lambda d: {k: v[s] for k, v in d.items()}
+                    loss, parts = L.policy_loss(new, cut(old[r]), cut(ref[r]), lab[..., 0], lab[..., 1], A[r][s],
+                                                eps=a.eps, w_pg=a.w_pg, beta=a.beta, lam_fwd=a.lam_fwd,
+                                                lam_rev=a.lam_rev)
+                    share = len(range(buf.S)[s]) / buf.S / n
+                    (loss * share).backward()
+                    if epoch == a.epochs - 1:
+                        for k, v in parts.items():
+                            m[k] += float(v.detach()) * share
             self.opt_pi.step()
         with torch.no_grad():
             moved = sum(float(L.kl(old[r], self.logits(self.model, buf, snaps[r].to("cuda"), r)[0]).mean())
@@ -388,6 +397,8 @@ def main():
                     help="credit an action with the advantage of the frame it lands on")
     ap.add_argument("--name", type=int, help="name code told to the learner and the reference (our own models)")
     ap.add_argument("--items", type=int, default=0, help="item limit of the model's data (our own models: 4)")
+    ap.add_argument("--seat-groups", type=int, default=1,
+                    help="groups the seats are split into for the policy's gradient pass (GPU memory)")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     assert a.frames % ROLL == 0
