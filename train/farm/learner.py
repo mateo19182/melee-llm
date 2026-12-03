@@ -40,6 +40,9 @@ class Snapshot:
     def to(self, device):
         return Snapshot(*(t.to(device, non_blocking=True) for t in dataclasses.astuple(self)))
 
+    def pick(self, seats):
+        return Snapshot(self.keys[:, seats], self.values[:, seats], self.length[seats], self.position[seats])
+
 
 def _attention(layer, normed, positions, prefix_k, prefix_v, mask):
     """One GroupedQueryCausalAttention over [prefix keys (stored, already rotated) + this rollout's keys]."""

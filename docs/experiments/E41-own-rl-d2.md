@@ -1,12 +1,12 @@
 ---
 id: E41
-title: Our own model: RL at 2 frames of delay with Faynt's learning rate
+title: Our own model: RL at 2 frames of delay
 date: 2026-12-03
 status: running
 result: running
 verdict: pending
 runs: own-rl-d2
-prs: 143
+prs: 143, 144
 follows: E40, E38
 ---
 
@@ -26,6 +26,26 @@ Two questions, the first decides whether the second gets asked:
 - **Pool:** E38's 64 lanes: 24 of self-play; 16 against Phillip's anti-Yoshi agents and Phillip's Yoshi (Fox 4, Marth 4, Falco 2, Sheik 2, Peach 2, Yoshi 2); 24 against Phillip's all-character tiers (Platinum as Fox 2 and Falco 2; Diamond as Fox 4, Marth 2, Sheik 2 and Captain Falcon 2; Master as Fox 4, Marth 2, Falco 2 and Peach 2). Phillip plays at 18 frames.
 
 Checked before launch (`--check`, 19 measuring steps with the default pool): the learner reproduces the actor's action probabilities to 1e-6. In those steps the start model won none of its games against Phillip's anti-Yoshi agents at 2 frames and about half its self-play.
+
+### The first launch and what it measured (12-03)
+
+`own-rl-d2` at 1e-4 crashed at its first policy update (step 24): the GPU ran out of memory, other services on the machine holding 16 of its 24 GB. `farm.rl --seat-groups N` now splits each rollout's seats into N groups for the gradient pass; one and two groups gave identical step metrics.
+
+Before relaunching, the first policy step was measured on each model in one small setup (`--pool self:8 --frames 512 --value-warmup 1 --zero-steps 1`, delay 2; KL from the rollout policy to the updated one, the number the guard reads):
+
+| Model | Learning rate | First step | Second step |
+|---|---|---|---|
+| Faynt 10M Base | 1e-4 | 0.0002 | 0.00008 |
+| Faynt 10M Expert, where Faynt started RL | 1e-4 | 0.0009 | 0.0004 |
+| Faynt 10M Arena | 1e-4 | 0.0024 | 0.0012 |
+| E40's Yoshi | 1e-4 | 0.0071, undone | 0.0096, undone |
+| E36's Yoshi (no delay) | 1e-4 | 0.028, undone | 0.016, undone |
+| E40's Yoshi | 5e-5 | 0.0022 | 0.0009 |
+| E40's Yoshi | 3e-5 | 0.0009 | 0.0003 |
+
+So question 1 is answered before the run: **no, not at 1e-4.** E40's Yoshi moves 4 times less than E36's and still 8 times more than Faynt's Expert, about a factor of 3 in learning rate. The random nudge of E39 (`own.train.health`) put it at Faynt's level; along the gradient it is not, so that number is too kind a test.
+
+**The run is relaunched at `--lr 3e-5 --seat-groups 4`,** where the first step matches Faynt's Expert at 1e-4. With the full pool its first two policy steps moved the policy by 0.00033 and 0.00016 and were kept; a step takes about 170 seconds, so 1,000 steps are about 47 hours. The go-or-stop at step 100 stands with the rate changed: no step undone.
 
 ## Judged by
 
