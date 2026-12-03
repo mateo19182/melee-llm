@@ -7,7 +7,7 @@ R=$(cd "$(dirname "$0")/../.." && pwd); K=$R/data/train/runs; O="items=4,own=1"
 cd "$R/train" || exit 1
 export PATH="$HOME/.local/bin:$PATH"  # uv, missing from a systemd unit's PATH
 if [ "$3" = dolphin ]; then
-  DISPLAY=:99 uv run python -m meleebot.league play "faynt:$1,own=1,name=45,items=4/YOSHI" \
+  DISPLAY=:99 uv run python -m meleebot.league play "faynt:$1,own=1,name=35,items=4/YOSHI" \
     --opponents cpu9-fox,hal-amsa-yoshi --games 24 --parallel 4 2>&1 | grep " vs \|rror" | cut -c1-200
   echo done; exit
 fi

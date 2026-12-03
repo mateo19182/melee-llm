@@ -2,11 +2,11 @@
 id: E40
 title: Our own model: Yoshi fine-tune of the retrained base
 date: 2026-12-02
-status: running
-result: running
-verdict: pending
+status: done
+result: positive
+verdict: adopted
 runs: own-yoshi2-ft
-prs: 141
+prs: 141, 142
 follows: E39, E36
 ---
 
@@ -49,4 +49,51 @@ What we leave out of Faynt's second stage: its staged data mix ending on Master 
 
 ## Result
 
+**The run** ended on 12-03 at 01:20 at step 15,258 (1e9 / 65,536 rounds down), no rollbacks. It was killed twice on 12-02 (13:11 at step 9,400 and 17:27 at step 9,600) when the whole machine ran out of memory, and resumed from `last.pt` each time; the third start ran with 3 data workers and `Restart=on-failure` at unchanged speed (100,000 to 113,000 frames a second).
+
+| Step | Validation on Yoshi at delay 0 | Delay 2 | Delay 4 | Head input norm | KL from the nudge |
+|---|---|---|---|---|---|
+| 0 (the base) | 0.7917 | 0.7915 | 0.7915 | 2.09 | 0.0000025 |
+| 500 | 0.7361 | 0.7354 | 0.7357 | 2.25 | 0.0000027 |
+| 2,500 | 0.7128 | 0.7121 | 0.7121 | 2.31 | |
+| 5,000 | 0.7043 | 0.7034 | 0.7035 | 2.38 | |
+| 9,500 | 0.6963 | 0.6956 | 0.6958 | 2.43 | 0.0000038 |
+| 15,000 | 0.6936 | 0.6928 | 0.6931 | 2.50 | 0.0000043 |
+| E36 fine-tune | 0.7162 | | | 128.6 | 0.00059 |
+
+The loss fell throughout, so the Yoshi games were not memorised.
+
+**Farm, Yoshi, 64 games a match, step 15,258** (log `/mnt/data/melee/runs/own-yoshi2-ft-final.log`):
+
+| Fine-tune (code, delay) | Opponent | Won | Stocks a game |
+|---|---|---|---|
+| Master winner, 0 | The E39 base | 56 | +1.56 |
+| Master winner, 0 | E36's fine-tune | 51 | +0.97 |
+| Pro winner, 0 | The E39 base | 45 | +0.67 |
+| Pro winner, 0 | E36's fine-tune | 43.5 | +0.75 |
+| Master winner, 0 | Faynt 10M Base | 64 | +2.97 |
+| Master winner, 1 | Itself at no delay | 28 | -0.23 |
+| Master winner, 2 | Itself at no delay | 30 | -0.06 |
+| Master winner, 4 | Itself at no delay | 20 | -0.59 |
+| Master winner, 2 | E36's fine-tune at no delay | 47 | +0.84 |
+
+**Dolphin league, Yoshi at no delay, 24 games each:**
+
+| Code | CPU 9 | HAL's aMSa Yoshi | League Elo |
+|---|---|---|---|
+| Master winner (35) | 23 of 23 (one game did not connect to Dolphin) | 14 of 24, 0.71 to 0.63 stocks | 524 |
+| Pro winner (45) | 23 of 24 | 5 of 24, 0.33 to 1.00 stocks | 306 |
+| E36's fine-tune, pro winner (18) | 20 of 24 | 7 of 24 | 286 |
+
+HAL's aMSa Yoshi stands at 432. The Master-winner match ran as the unit `own-yoshi2-ft-dolphin35` after the farm showed that code to be the stronger one; the script now uses it.
+
 ## Verdict
+
+Adopted: `own-yoshi2-ft` step 15,258 with the Master-winner code is our Yoshi and RL's starting model.
+
+- **Every bar passed.** Lower loss than E36's fine-tune, 51 of 64 against it in the farm, 64 of 64 against Faynt's Base, and the robustness of the base is kept (head input norm 2.5, KL from a nudge 0.0000043).
+- **It is the first of our imitation Yoshis above HAL's aMSa Yoshi on Dolphin** (14 of 24, 524 Elo against 432). 24 games is a small sample; the rating will settle as it plays more of the league.
+- **The name code matters now.** With five delays and this recipe the Master-winner code is far better than the pro-winner code (in E36 they played the same). The pro code's only Yoshi data is aMSa's games, read from few sources; use 35 + delay.
+- **One or two frames of delay cost at most a quarter of a stock a game,** and at 2 frames it still beats E36's fine-tune at no delay 47 of 64.
+
+Next: RL from this model at delay 0 to 2 with Faynt's learning rate, the test of the fragility fix.
