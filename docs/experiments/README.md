@@ -68,4 +68,5 @@ Loss is validation loss, summed over the four controller heads. "vs CPU 9" is wi
 | [E39](E39-own-muon-pretrain.md) | 12-01 | done | Our own model: retrain with Faynt's optimizer recipe, delays 0 to 4 | positive | adopted |
 | [E40](E40-own-yoshi2.md) | 12-02 | done | Our own model: Yoshi fine-tune of the retrained base | positive | adopted |
 | [E41](E41-own-rl-d2.md) | 12-03 | done | Our own model: RL at 2 frames of delay | 1,000 steps at learning rate 3e-5, none undone; best at step 700, falling back after. Step 700 beats its start model 62 of 64 at 2 frames and rates 672 Elo on Dolphin (start model 520), but loses 1 of 64 to Faynt's line with 125 RL steps under the same delay, which rates 1,391 | RL at a small delay works on our model and costs nothing at delays 0 and 1, but our model is not the route to the bot. The stomped bot is built on Faynt's line at 2 frames; our model stays a side track |
+| [E42](E42-rl-control.md) | 12-06 | running | Does our model learn from RL as fast as Faynt's at the same stage? |  |  |
 <!-- index:end -->
