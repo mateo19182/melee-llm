@@ -83,6 +83,20 @@ Wins of 48 at 2 frames (`farm.rl_eval`; mean stock margin in brackets for the be
 - **It peaks around step 600 to 700 and falls back.** Training reward per minute says the same: -0.62 over the first 100 steps, 0.31 over steps 701 to 800, 0.17 over the last 100. Step 1000 is about where step 200 was. The cause is not found; the drift from the start model and the entropy were still rising.
 - **The hardest opponents stay out of reach:** at most 7 of 48 against the anti-Yoshi Fox, 15 against Phillip's Yoshi, and none in 528 games against `yoshi-rl-1` at no delay.
 
-**Not yet run:** the matches of the end (start model at 2 frames, delays 0 and 1, Dolphin league). A driver upgrade on 12-05 left the GPU unusable for new processes until the machine reboots. They will be run on step 700, the best checkpoint, and on step 1000.
+**The matches of the end** (`train/own/eval-rl-d2.sh`, farm, 64 games each, 12-06):
+
+| Match | Delay | Wins of 64 | Stocks a game |
+|---|---|---|---|
+| Step 700 against the start model | 2 | 62 | +2.11 |
+| Step 1000 against the start model | 2 | 61 | +1.73 |
+| Step 700 against the start model | 0 | 64 | +2.16 |
+| Step 700 against the start model | 1 | 62 | +2.28 |
+| Step 700 against `yoshi-rl-2-delay` step 125 (Faynt's line, E33's 2-frame level) | 2 | 1 | -2.48 |
+| Step 700 against `yoshi-rl-1` step 1000 (Faynt's line, never trained with delay) | 2 | 15 | -0.95 |
+
+- **RL at 2 frames cost nothing at delays 0 and 1:** step 700 beats its start model as clearly there as at 2.
+- **Faynt's line is far ahead at the same 2 frames.** E33's checkpoint, 125 RL steps under delay on top of `yoshi-rl-1`, beat our best checkpoint 63 of 64. Against the evaluator's opponents at 2 frames it won 51 of 64 (anti-Yoshi Fox), 59 (Phillip's Yoshi) and 60 (Master Fox), where our step 700 won 7, 13 and 36 of 48.
+
+The Dolphin league at 2 frames for both is running (`rl-d2-dolphin`).
 
 ## Verdict
