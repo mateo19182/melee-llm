@@ -61,4 +61,28 @@ So question 1 is answered before the run: **no, not at 1e-4.** E40's Yoshi moves
 
 ## Result
 
+**The 1,000 steps ran (12-03 to 12-05) and no policy step was undone.** Each update moved the policy by a KL of 0.00001 to 0.00003 after the first two (0.0003, 0.00015), Faynt's range. KL to the start model grew steadily to 0.30; entropy rose from 0.65 to 0.98. The unit was restarted three times by the machine and resumed.
+
+Wins of 48 at 2 frames (`farm.rl_eval`; mean stock margin in brackets for the best and last checkpoint):
+
+| Step | Phillip anti-Yoshi Fox | Phillip Yoshi | Phillip Master Fox | Faynt 10M Arena Yoshi | `yoshi-rl-1` Yoshi |
+|---|---|---|---|---|---|
+| 0 | 0 | 0 | 4 | 5 | 0 |
+| 100 | 1 | 1 | 19 | 12 | 0 |
+| 200 | 5 | 5 | 25 | 20 | 0 |
+| 300 | 3 | 6 | 28 | 25 | 0 |
+| 400 | 2 | 6 | 26 | 21 | 0 |
+| 500 | 2 | 7 | 28 | 29 | 0 |
+| 600 | 6 | 10 | 31 | 33 | 0 |
+| 700 | 7 (-1.46) | 13 (-1.00) | 36 (+0.85) | 31 (+0.48) | 0 (-3.40) |
+| 800 | 5 | 12 | 28 | 24 | 0 |
+| 900 | 6 | 15 | 32 | 25 | 0 |
+| 1000 | 1 (-1.90) | 7 (-1.62) | 23 (+0.06) | 21 (-0.29) | 0 (-3.65) |
+
+- **RL at 2 frames works on our model:** from 4 and 5 wins of 48 to 36 and 31 against Phillip's Master Fox and Faynt's Arena Yoshi by step 700.
+- **It peaks around step 600 to 700 and falls back.** Training reward per minute says the same: -0.62 over the first 100 steps, 0.31 over steps 701 to 800, 0.17 over the last 100. Step 1000 is about where step 200 was. The cause is not found; the drift from the start model and the entropy were still rising.
+- **The hardest opponents stay out of reach:** at most 7 of 48 against the anti-Yoshi Fox, 15 against Phillip's Yoshi, and none in 528 games against `yoshi-rl-1` at no delay.
+
+**Not yet run:** the matches of the end (start model at 2 frames, delays 0 and 1, Dolphin league). A driver upgrade on 12-05 left the GPU unusable for new processes until the machine reboots. They will be run on step 700, the best checkpoint, and on step 1000.
+
 ## Verdict
