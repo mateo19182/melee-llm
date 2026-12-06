@@ -2,11 +2,11 @@
 id: E41
 title: Our own model: RL at 2 frames of delay
 date: 2026-12-03
-status: running
-result: running
-verdict: pending
+status: done
+result: 1,000 steps at learning rate 3e-5, none undone; best at step 700, falling back after. Step 700 beats its start model 62 of 64 at 2 frames and rates 672 Elo on Dolphin (start model 520), but loses 1 of 64 to Faynt's line with 125 RL steps under the same delay, which rates 1,391
+verdict: RL at a small delay works on our model and costs nothing at delays 0 and 1, but our model is not the route to the bot. The stomped bot is built on Faynt's line at 2 frames; our model stays a side track
 runs: own-rl-d2
-prs: 143, 144
+prs: 143, 144, 145, 146, 147
 follows: E40, E38
 ---
 
@@ -97,6 +97,22 @@ Wins of 48 at 2 frames (`farm.rl_eval`; mean stock margin in brackets for the be
 - **RL at 2 frames cost nothing at delays 0 and 1:** step 700 beats its start model as clearly there as at 2.
 - **Faynt's line is far ahead at the same 2 frames.** E33's checkpoint, 125 RL steps under delay on top of `yoshi-rl-1`, beat our best checkpoint 63 of 64. Against the evaluator's opponents at 2 frames it won 51 of 64 (anti-Yoshi Fox), 59 (Phillip's Yoshi) and 60 (Master Fox), where our step 700 won 7, 13 and 36 of 48.
 
-The Dolphin league at 2 frames for both is running (`rl-d2-dolphin`).
+**Dolphin league at 2 frames** (16 games against each, 12-06):
+
+| Opponent | Our step 700 | `yoshi-rl-2-delay` step 125 |
+|---|---|---|
+| CPU 9 Fox | 15 | 16 |
+| HAL's aMSa Yoshi | 14 | 16 |
+| Phillip's Master Fox | 11 | 16 |
+| Phillip's anti-Yoshi Fox | 0 | 14 |
+| Phillip's Yoshi | 0 | 14 |
+| **Elo (80 games)** | **672** | **1,391** |
+
+Dolphin agrees with the farm. Our start model rated 520 with no delay, so RL added about 150 Elo. Faynt's line at 2 frames is second in the league, behind the same line at no delay (1,499).
 
 ## Verdict
+
+- **RL at 2 frames works on our own model and holds at delays 0 and 1.** About 150 Elo in 700 steps at a third of Faynt's learning rate, no step undone.
+- **It is not the route to the bot.** At the same 2 frames, Faynt's line (`yoshi-rl-2-delay` step 125) rates 1,391 against our 672 and wins 63 of 64 head to head. Faynt's Arena model carries Faynt's own RL; ours starts from imitation, and 1,000 of our steps do not make that up.
+- **Next:** more RL on Faynt's line at 2 frames with the wider pool of E38, then the league at delays 1 to 3. `Faynt-yoshi-rl-2-d2` is the bot to beat.
+- **Open on our model:** why it falls back after step 700, and why its first PPO step is 8 times Faynt's.
