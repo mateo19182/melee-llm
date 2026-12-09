@@ -2,11 +2,11 @@
 id: E42
 title: Does our model learn from RL as fast as Faynt's at the same stage?
 date: 2026-12-06
-status: running
-result:
-verdict:
+status: done
+result: all three ran 250 steps with none undone. Ours at 6e-5 gained as much as Expert at 1e-4 (stock margin against Phillip's anti-Yoshi Fox +1.6 against +1.3, against Arena Yoshi +3.1 against +3.6) and beat its start model 62 of 64. Entropy did not rise in any run
+verdict: reading 1. Our model learns from RL as fast as Faynt's Expert; it only lacks the RL. Its rate is 6e-5. The big run is E43
 runs: ctl-expert, ctl-own-3e5, ctl-own-6e5
-prs:
+prs: 148
 follows: E41, E32
 ---
 
@@ -53,4 +53,31 @@ Reading:
 
 ## Result
 
+All three ran 250 steps (227 policy steps), none undone by the guard. `ctl-expert` ran with `--seat-groups 8` and `ctl-own-6e5` ran after the other two, alone: the three did not fit on the GPU together.
+
+`farm.rl_eval`, wins of 48 and stock margin at no delay, start and step 250:
+
+| Run | Phillip's anti-Yoshi Fox | Phillip's Yoshi | Faynt Arena Yoshi |
+|---|---|---|---|
+| `ctl-expert` | 0 (−3.17) → 2 (−1.85) | 0 (−2.85) → 21 (−0.33) | 2 (−2.29) → 43 (+1.35) |
+| `ctl-own-3e5` | 0 (−2.75) → 3 (−1.75) | 0 (−2.77) → 12 (−0.90) | 6 (−1.77) → 34 (+0.73) |
+| `ctl-own-6e5` | 0 (−2.75) → 8 (−1.12) | 0 (−2.77) → 20 (−0.19) | 6 (−1.77) → 39 (+1.33) |
+
+Every 50 steps in between is in each run's `evals.jsonl`; all three rise steadily.
+
+Training log, mean of the last 27 steps (224 to 250), with steps 24 to 73 in brackets:
+
+| Run | Per-step KL | KL to the start model | Entropy | Margin against the pool's Phillip agents |
+|---|---|---|---|---|
+| `ctl-expert` | 0.000027 | 0.049 | 0.635 (0.686) | −1.68 (−3.00) |
+| `ctl-own-3e5` | 0.000014 | 0.031 | 0.545 (0.617) | −1.42 (−2.69) |
+| `ctl-own-6e5` | 0.000033 | 0.050 | 0.552 (0.582) | −1.33 (−2.71) |
+
+Step 250 against its own start model, 64 games, farm (`train/own/eval-rl-control.sh`): `ctl-own-3e5` 61, `ctl-own-6e5` 62, `ctl-expert` 64.
+
+- **Ours at 6e-5 moves like Expert at 1e-4:** same per-step KL, same distance from the start model, the same or more stock margin gained.
+- **Entropy fell slightly in all three.** E41's rise (0.65 to 0.98) is not a property of our model. E41 differed in three things, not separated here: 2 frames of delay, a pool with Phillip's ranked tiers, and rate 3e-5.
+
 ## Verdict
+
+Reading 1: our model learns from RL as fast as Faynt's Expert, and what it lacks against Faynt's line is the RL itself. Its learning rate is 6e-5. Nothing is to be fixed first, so the big run goes ahead as [E43](E43-own-rl-big.md).
