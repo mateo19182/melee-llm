@@ -8,6 +8,7 @@ the run used --no-own). Results go to data/train/runs/RUN/evals.jsonl, which the
 """
 import argparse
 import json
+import re
 import time
 
 from .common import LIVE
@@ -23,7 +24,7 @@ def main():
     ap.add_argument("run")
     ap.add_argument("--games", type=int, default=48)
     ap.add_argument("--every", type=int, default=50, help="evaluate checkpoints whose step is a multiple of this")
-    ap.add_argument("--opponents", default=",".join(OPPONENTS))
+    ap.add_argument("--opponents", default=",".join(OPPONENTS), help="comma-separated; a spec may carry options")
     ap.add_argument("--delay", type=int, help="input delay for the learner (default: the run's final delay)")
     ap.add_argument("--once", action="store_true", help="evaluate what exists, then stop")
     a = ap.parse_args()
@@ -43,7 +44,7 @@ def main():
                     if r.get("delay", 0) == delay}
         todo = [(0, start)] + [(int(d.name.split("-")[1]), str(d)) for d in sorted((run / "ckpt").glob("step-*"))
                                if int(d.name.split("-")[1]) % a.every == 0]
-        work = [(s, p, o) for s, p in todo for o in a.opponents.split(",") if (s, o) not in done]
+        work = [(s, p, o) for s, p in todo for o in re.split(r",(?=\w+:)", a.opponents) if (s, o) not in done]
         if not work:
             if a.once:
                 return
