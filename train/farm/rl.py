@@ -5,7 +5,8 @@
 
 The learner plays Yoshi in every lane, starting from Faynt 10M Arena, which is also the reference policy of the KL
 leash. Lanes are split over a pool (`--pool NAME:LANES,...`): `self` lanes are Yoshi dittos with the learner on both
-sides; any other name is a farm player (`phillip:MODEL/CHARACTER`, `faynt:VARIANT/CHARACTER`) on the other port.
+sides; any other name is a farm player (`phillip:MODEL/CHARACTER`, `faynt:VARIANT/CHARACTER`) on the other port,
+with its options if any (`faynt:own-rl-0-s1900,name=35,items=4,own=1/YOSHI:8`: one of our own checkpoints).
 Each RL step plays --frames frames in every lane, then updates the value network once per 128-frame rollout and the
 policy with two PPO epochs. Settings default to the paper's 10M "leash" run (Table 2).
 
@@ -32,6 +33,7 @@ import collections
 import json
 import math
 import os
+import re
 import shutil
 import time
 import types
@@ -92,7 +94,7 @@ class Ladder:
 
 def parse_pool(text):
     out = []
-    for item in text.split(","):
+    for item in re.split(r",(?=\w+:)", text):  # a player may carry options: faynt:NAME,name=35,items=4/YOSHI:4
         name, _, lanes = item.rpartition(":")
         out.append((name, int(lanes)))
     return out
@@ -437,7 +439,7 @@ def main():
     lanes = sum(n for _, n in pool)
     group = [g for g, (_, n) in enumerate(pool) for _ in range(n)]
     opp_char = [name.partition("/")[2] or "YOSHI" if name != "self" else "YOSHI" for name, _ in pool]
-    names = [name.split("/")[0].split(":")[-1] if name != "self" else "self" for name, _ in pool]
+    names = [name.split("/")[0].split(":")[-1].split(",")[0] if name != "self" else "self" for name, _ in pool]
     # a model in the pool with several characters gets one log entry per character
     names = [n if names.count(n) == 1 else f"{n}-{c.lower()}" for n, c in zip(names, opp_char)]
     me_port = [1 + lane % 2 for lane in range(lanes)]
