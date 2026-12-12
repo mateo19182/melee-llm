@@ -2,11 +2,11 @@
 id: E46
 title: Our own model: RL against much stronger opponents
 date: 2026-12-12
-status: running
-result:
-verdict:
+status: done
+result: stopped at step 15, in the value warm-up, before any policy step
+verdict: launched on two wrong choices. The start, step 2,000, loses to `yoshi-rl-1` 9 of 64 where step 1,900 wins 41; and a quarter of the pool was opponents it beats every game. To be redone after the late checkpoints are rated
 runs: own-rl-1
-prs:
+prs: 152
 follows: E44
 ---
 
@@ -40,4 +40,10 @@ Faynt's models are opponents only; the learner and its weights are ours.
 
 ## Result
 
+Stopped by hand at step 15. No checkpoint was written.
+
+Fresh farm matches against `yoshi-rl-1` step 1,000, 64 games at no delay, of E44's run: step 1,900 won 41, step 1,925 won 14, step 2,000 won 9. Step 2,000 beats step 1,900 head to head 55 of 64 (E44). So the late checkpoints differ a lot against a given opponent, and a head-to-head win does not rank them.
+
 ## Verdict
+
+Not a test of the question. `train/own/rate-ckpts.sh` rates the late checkpoints against a fixed panel first; the run is redone from what that shows, with a pool of self-play, past checkpoints and only the opponents it does not yet beat.
